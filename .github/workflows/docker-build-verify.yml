@@ -1,0 +1,59 @@
+name: Docker Multi-Architecture Build Verification
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+env:
+  PLATFORMS: linux/amd64,linux/arm64
+
+jobs:
+  build-verify:
+    name: ${{ matrix.name }} multi-platform
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Voice server
+            image: esp-home-assistant-server
+            context: server
+            dockerfile: server/Dockerfile-server
+          - name: Management API and web
+            image: esp-home-assistant-web
+            context: server
+            dockerfile: server/Dockerfile-web
+          - name: Firmware builder
+            image: esp-home-assistant-firmware-builder
+            context: firmware
+            dockerfile: firmware/docker/firmware-builder/Dockerfile
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4.2.2
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3.7.0
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3.11.1
+
+      - name: Build AMD64 and ARM64
+        uses: docker/build-push-action@v7.4.0
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
+          platforms: ${{ env.PLATFORMS }}
+          push: false
+          load: false
+          provenance: true
+          sbom: true
+          tags: verification/${{ matrix.image }}:${{ github.sha }}
+          cache-from: type=gha,scope=verify-${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=verify-${{ matrix.image }}
