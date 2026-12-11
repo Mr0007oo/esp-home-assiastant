@@ -1,0 +1,42 @@
+# Local secrets and environment overrides
+.env
+.env.*
+!.env.example
+server/main/manager-web/.env.local
+server/main/manager-mobile/env/.env.local
+*.pem
+*.key
+
+# Build outputs and generated dependencies
+node_modules/
+dist/
+build/
+target/
+__pycache__/
+*.py[cod]
+.mypy_cache/
+.pytest_cache/
+
+# ESP-IDF generated state
+firmware/build/
+firmware/managed_components/
+firmware/dependencies.lock
+firmware/sdkconfig
+firmware/sdkconfig.old
+
+# Local databases and runtime state
+*.sqlite
+*.sqlite3
+*.db
+server/**/data/
+server/**/tmp/
+server/**/mysql/
+
+# Editor and OS artifacts
+.DS_Store
+.vscode/
+.idea/
+
+# Docker and local test artifacts
+docker-context/
+coverage/

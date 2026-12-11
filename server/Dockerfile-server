@@ -1,0 +1,10 @@
+# 生产镜像，仅包含应用代码
+ARG XIAOZHI_SERVER_BASE_IMAGE=ghcr.io/xinnan-tech/xiaozhi-esp32-server:server-base
+FROM ${XIAOZHI_SERVER_BASE_IMAGE}
+
+COPY main/xiaozhi-server .
+
+EXPOSE 8000 8003
+
+# 启动应用
+CMD ["python", "app.py"]

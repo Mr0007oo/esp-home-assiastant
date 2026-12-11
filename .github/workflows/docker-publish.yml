@@ -1,0 +1,156 @@
+name: Docker Multi-Architecture Publish
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish to Docker Hub"
+        required: true
+        type: boolean
+        default: false
+      version:
+        description: "Optional immutable version tag"
+        required: false
+        type: string
+        default: ""
+      latest:
+        description: "Also publish the latest tag"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  PLATFORMS: linux/amd64,linux/arm64
+
+jobs:
+  docker-images:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Voice server
+            image: esp-home-assistant-server
+            context: server
+            dockerfile: server/Dockerfile-server
+          - name: Management API and web
+            image: esp-home-assistant-web
+            context: server
+            dockerfile: server/Dockerfile-web
+          - name: Firmware builder
+            image: esp-home-assistant-firmware-builder
+            context: firmware
+            dockerfile: firmware/docker/firmware-builder/Dockerfile
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4.2.2
+
+      - name: Determine publish mode and tags
+        id: publish
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          MANUAL_PUBLISH: ${{ inputs.publish }}
+          MANUAL_VERSION: ${{ inputs.version }}
+          MANUAL_LATEST: ${{ inputs.latest }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          publish=false
+          latest=false
+          if [[ "$EVENT_NAME" == "push" && "$REF_TYPE" == "tag" ]]; then
+            publish=true
+            latest=true
+          elif [[ "$EVENT_NAME" == "workflow_dispatch" && "$MANUAL_PUBLISH" == "true" ]]; then
+            publish=true
+            if [[ "$MANUAL_LATEST" == "true" ]]; then
+              latest=true
+            fi
+          fi
+
+          namespace="local"
+          if [[ "$publish" == "true" ]]; then
+            if [[ -z "${DOCKERHUB_USERNAME:-}" ]]; then
+              echo "Missing required secret: DOCKERHUB_USERNAME" >&2
+              exit 1
+            fi
+            if [[ -z "${DOCKERHUB_TOKEN:-}" ]]; then
+              echo "Missing required secret: DOCKERHUB_TOKEN" >&2
+              exit 1
+            fi
+
+            namespace="$(printf '%s' "$DOCKERHUB_USERNAME" | tr '[:upper:]' '[:lower:]')"
+            if [[ ! "$namespace" =~ ^[a-z0-9][a-z0-9_-]{0,38}$ ]]; then
+              echo "Invalid Docker Hub namespace after lowercase normalization" >&2
+              exit 1
+            fi
+          fi
+
+          if [[ "$EVENT_NAME" == "push" && "$REF_TYPE" == "tag" ]]; then
+            version="${REF_NAME#v}"
+          elif [[ "$EVENT_NAME" == "workflow_dispatch" && -n "${MANUAL_VERSION:-}" ]]; then
+            version="${MANUAL_VERSION#v}"
+          else
+            version="sha-${GITHUB_SHA::12}"
+          fi
+
+          if [[ ! "$version" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]]; then
+            echo "Invalid version/tag value" >&2
+            exit 1
+          fi
+
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+          echo "latest=$latest" >> "$GITHUB_OUTPUT"
+          echo "namespace=$namespace" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+          {
+            echo "tags<<EOF"
+            echo "$namespace/${{ matrix.image }}:$version"
+            echo "$namespace/${{ matrix.image }}:sha-${GITHUB_SHA::12}"
+            if [[ "$latest" == "true" ]]; then
+              echo "$namespace/${{ matrix.image }}:latest"
+            fi
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3.7.0
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3.11.1
+
+      - name: Log in to Docker Hub
+        if: steps.publish.outputs.publish == 'true'
+        uses: docker/login-action@v3.5.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build multi-platform image
+        uses: docker/build-push-action@v7.4.0
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
+          platforms: ${{ env.PLATFORMS }}
+          push: ${{ steps.publish.outputs.publish == 'true' }}
+          provenance: true
+          sbom: true
+          tags: ${{ steps.publish.outputs.tags }}
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}

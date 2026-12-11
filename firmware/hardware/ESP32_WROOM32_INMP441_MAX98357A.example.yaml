@@ -1,0 +1,38 @@
+# PLACEHOLDER-ONLY - DO NOT BUILD, WIRE, FLASH, OR DEPLOY.
+# This file is intentionally not a valid flash-ready ESPHome configuration.
+# GPIO pins below must be confirmed from the exact board/module and breakout schematics.
+
+substitutions:
+  device_name: "CHANGEME_DEVICE_NAME"
+
+esphome:
+  name: "${device_name}"
+
+esp32:
+  board: "CHANGEME_EXACT_BOARD_REVISION"
+  framework:
+    type: "CHANGEME_ESP_IDF_OR_ARDUINO"
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+api:
+  encryption:
+    key: !secret api_encryption_key
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+# I2S placeholders:
+# - Shared BCLK: CHANGEME, not GPIO0/2/5/12/15 or flash pins 6-11/16-17
+# - Shared LRCLK/WS: CHANGEME
+# - INMP441 SD/DIN: CHANGEME
+# - MAX98357A DIN/DOUT: CHANGEME
+# - Optional MAX98357A SD: CHANGEME or no GPIO
+# - Full duplex: false (must preserve half-duplex)
+# - Speaker channel: mono
+# - Microphone channel: confirm INMP441 L/R physical tie, then left/right
+# - Microphone real data: 16 kHz, 16-bit target; 32-bit ESPHome slot handling
+#   must be resolved experimentally and is not active in this placeholder.
