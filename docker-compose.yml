@@ -52,6 +52,8 @@ services:
       PYTHONUNBUFFERED: "1"
     volumes:
       - ./docker-data/xiaozhi:/opt/xiaozhi-esp32-server/data
+      - voice_models:/opt/xiaozhi-esp32-server/models
+      - voice_runtime:/opt/xiaozhi-esp32-server/tmp
     networks: [assistant]
     healthcheck:
       test: ["CMD", "python", "-c", "import socket; s=socket.create_connection(('127.0.0.1',8000),5); s.close()"]
@@ -109,3 +111,5 @@ networks:
 volumes:
   mysql_data:
   redis_data:
+  voice_models:
+  voice_runtime:
