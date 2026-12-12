@@ -80,7 +80,7 @@ services:
       SPRING_DATA_REDIS_HOST: redis
       SPRING_DATA_REDIS_PORT: "6379"
       SPRING_DATA_REDIS_PASSWORD: ""
-      KNIFE4J_PASSWORD: ${KNIFE4J_PASSWORD:-CHANGE_ME_BEFORE_EXPOSING_DASHBOARD}
+      KNIFE4J_PASSWORD: ${KNIFE4J_PASSWORD:?Set KNIFE4J_PASSWORD in .env}
     networks: [assistant]
     healthcheck:
       test: ["CMD-SHELL", "wget -q -T 5 -O /dev/null http://127.0.0.1:8002/ || exit 1"]
