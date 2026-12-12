@@ -96,7 +96,7 @@ services:
       FIRMWARE_BOARD_NAME: ${FIRMWARE_BOARD_NAME:-}
       FIRMWARE_LANGUAGE: ${FIRMWARE_LANGUAGE:-}
       FIRMWARE_WAKE_WORD: ${FIRMWARE_WAKE_WORD:-}
-      FIRMWARE_BUILD_OPTIONS: ${FIRMWARE_BUILD_OPTIONS:-{}}
+      FIRMWARE_BUILD_OPTIONS: "{}"
       FIRMWARE_OUTPUT_DIR: /output
     volumes:
       - ./firmware-output:/output
