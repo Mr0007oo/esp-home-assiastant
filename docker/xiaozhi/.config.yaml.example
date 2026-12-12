@@ -1,0 +1,16 @@
+# Minimal local override for server/config.yaml.
+# Copy this file to docker-data/xiaozhi/.config.yaml and replace the host
+# placeholders with the LAN IP or DNS name reachable by the ESP32.
+#
+# Do not use localhost or 127.0.0.1 here: those addresses refer to the device
+# itself, not the computer running Docker.
+
+server:
+  ip: 0.0.0.0
+  port: 8000
+  http_port: 8003
+  websocket: ws://CHANGE_ME_LAN_HOST:8000/xiaozhi/v1/
+  vision_explain: http://CHANGE_ME_LAN_HOST:8003/mcp/vision/explain
+
+# Keep provider/model credentials out of this template. Configure the selected
+# ASR/LLM/TTS providers through the management dashboard or a private override.
