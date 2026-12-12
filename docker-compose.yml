@@ -12,7 +12,7 @@ services:
       - mysql_data:/var/lib/mysql
     networks: [assistant]
     healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping --host=127.0.0.1 --user=root --password="\$\u0024{MYSQL_ROOT_PASSWORD}" --silent"]
+      test: ["CMD", "mysqladmin", "ping", "--host=127.0.0.1", "--user=root", "--silent"]
       interval: 10s
       timeout: 5s
       retries: 15
