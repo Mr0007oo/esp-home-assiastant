@@ -56,6 +56,10 @@ def main() -> int:
         return fail("main branch must publish automatically")
     if "username: ${{ steps.publish.outputs.namespace }}" not in text:
         return fail("Docker Hub login must use the normalized lowercase namespace")
+    if 'elif [[ "$EVENT_NAME" == "push" && "$REF_TYPE" == "branch" && "$REF_NAME" == "main" ]]' not in text:
+        return fail("main branch must publish automatically")
+    if "username: ${{ steps.publish.outputs.namespace }}" not in text:
+        return fail("Docker Hub login must use the normalized lowercase namespace")
     if "pull_request" in text:
         return fail("unexpected pull_request publication trigger")
 
