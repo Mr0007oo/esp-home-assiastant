@@ -65,10 +65,54 @@ Ports 8000 and 8003 must be reachable from the device on the LAN. Do not expose
 these services directly to the public internet without a separately configured
 TLS reverse proxy, authentication, and firewall policy.
 
-MySQL and Redis data are stored in named Docker volumes. To stop the stack
-without deleting data, run `docker compose down`. Do not use
-`docker compose down -v` unless you intentionally want to delete the database
-and Redis volumes.
+MySQL and Redis data are stored in named Docker volumes. The voice server's
+`voice_models` volume is mounted only at `models/SenseVoiceSmall` to retain the
+default ASR model cache without hiding the Silero VAD asset baked into the
+image. On first startup after this Compose change, the voice server moves
+non-conflicting files from the old nested `SenseVoiceSmall/SenseVoiceSmall`
+layout into the new mount root; existing files are never overwritten.
+Conflicting legacy files remain untouched in the nested directory. Other
+custom model directories in the old volume are retained but are not exposed
+at their former `models/<name>` paths by this scoped mount; back them up and
+provide an explicit mount/configuration for any such custom provider.
+
+For deployments not using this repository checkout, after a corrected image
+tag is available, update the standalone Compose file to use the same scoped
+mount and use a voice-server image that includes the pinned Silero asset. Pull
+and recreate only that service:
+
+```sh
+docker compose pull voice-server
+docker compose up -d --force-recreate voice-server
+docker compose logs --tail=100 voice-server
+```
+
+Do not run `docker compose down -v`: the existing named `voice_models` volume
+is retained and must not be deleted. Keep a backup before manually moving any
+legacy files that conflict with the image's `SenseVoiceSmall` metadata.
+
+The default LLM is `ChatGLMLLM` (OpenAI-compatible, `glm-4-flash`, at
+`https://open.bigmodel.cn/api/paas/v4/`). Its placeholder API key causes the
+startup warning and prevents actual inference; the key is not required to
+initialize the server. Configure a real provider in the mounted
+`docker-data/xiaozhi/.config.yaml`, for example by overriding
+`LLM.ChatGLMLLM.api_key` (and, if needed, `url` and `model_name`). The
+configuration loader reads YAML and does not expand environment variables
+inside provider settings, so keep credentials in this private mounted file
+(restrict host permissions, e.g. `chmod 600`). Do not put keys in the Compose
+file or commit them. An OpenAI-compatible provider can be selected by setting
+`selected_module.LLM` to a provider whose `type` is `openai`, with `api_key`,
+`url`/`base_url`, and `model_name` configured.
+
+The default local FunASR/SenseVoice ASR weights are not included in the source
+tree or this change; the provider may fetch them through its configured model
+hub. A VAD image smoke test does not validate ASR, LLM, TTS, or speech
+recognition. Ensure the container can access the configured model source if
+using local ASR.
+
+To stop the stack without deleting data, run `docker compose down`. Do not use
+`docker compose down -v` unless you intentionally want to delete persistent
+volumes.
 
 ### Optional firmware build job
 

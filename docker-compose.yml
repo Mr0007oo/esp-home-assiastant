@@ -39,10 +39,12 @@ services:
       - /bin/sh
       - -lc
       - |
+        set -eu
         if [ ! -f data/.config.yaml ]; then
           echo "Missing docker-data/xiaozhi/.config.yaml. Copy docker/xiaozhi/.config.yaml.example there and edit the public host before starting."
           exit 1
         fi
+        python scripts/migrate_voice_models.py
         exec python app.py
     ports:
       - "${VOICE_WS_PORT:-8000}:8000"
@@ -52,7 +54,7 @@ services:
       PYTHONUNBUFFERED: "1"
     volumes:
       - ./docker-data/xiaozhi:/opt/xiaozhi-esp32-server/data
-      - voice_models:/opt/xiaozhi-esp32-server/models
+      - voice_models:/opt/xiaozhi-esp32-server/models/SenseVoiceSmall
       - voice_runtime:/opt/xiaozhi-esp32-server/tmp
     networks: [assistant]
     healthcheck:

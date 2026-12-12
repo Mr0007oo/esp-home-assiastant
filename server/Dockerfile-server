@@ -4,6 +4,10 @@ FROM ${XIAOZHI_SERVER_BASE_IMAGE}
 
 COPY main/xiaozhi-server .
 
+# Fetch and exercise the exact Silero model at build time. This keeps the
+# immutable VAD asset in the image rather than downloading it at container start.
+RUN python scripts/verify_silero_vad_image.py --download
+
 EXPOSE 8000 8003
 
 # 启动应用
