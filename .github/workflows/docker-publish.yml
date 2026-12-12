@@ -76,6 +76,9 @@ jobs:
           if [[ "$EVENT_NAME" == "push" && "$REF_TYPE" == "tag" ]]; then
             publish=true
             latest=true
+          elif [[ "$EVENT_NAME" == "push" && "$REF_TYPE" == "branch" && "$REF_NAME" == "main" ]]; then
+            publish=true
+            latest=true
           elif [[ "$EVENT_NAME" == "workflow_dispatch" && "$MANUAL_PUBLISH" == "true" ]]; then
             publish=true
             if [[ "$MANUAL_LATEST" == "true" ]]; then
@@ -105,6 +108,8 @@ jobs:
             version="${REF_NAME#v}"
           elif [[ "$EVENT_NAME" == "workflow_dispatch" && -n "${MANUAL_VERSION:-}" ]]; then
             version="${MANUAL_VERSION#v}"
+          elif [[ "$EVENT_NAME" == "push" && "$REF_TYPE" == "branch" && "$REF_NAME" == "main" ]]; then
+            version="main-${GITHUB_SHA::12}"
           else
             version="sha-${GITHUB_SHA::12}"
           fi
@@ -139,7 +144,7 @@ jobs:
         if: steps.publish.outputs.publish == 'true'
         uses: docker/login-action@v3.5.0
         with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          username: ${{ steps.publish.outputs.namespace }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Build multi-platform image
