@@ -12,7 +12,7 @@ on:
         description: "Publish to Docker Hub"
         required: true
         type: boolean
-        default: false
+        default: true
       version:
         description: "Optional immutable version tag"
         required: false
@@ -22,7 +22,7 @@ on:
         description: "Also publish the latest tag"
         required: true
         type: boolean
-        default: false
+        default: true
 
 permissions:
   contents: read
