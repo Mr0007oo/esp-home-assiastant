@@ -1,0 +1,111 @@
+name: esp-home-assiastant
+
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Asia/Kolkata}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
+      MYSQL_DATABASE: xiaozhi_esp32_server
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks: [assistant]
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping --host=127.0.0.1 --user=root --password="\$\u0024{MYSQL_ROOT_PASSWORD}" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 40s
+
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    networks: [assistant]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  voice-server:
+    image: ghcr.io/mr0007oo/esp-home-assistant-server:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    init: true
+    command:
+      - /bin/sh
+      - -lc
+      - |
+        if [ ! -f data/.config.yaml ]; then
+          echo "Missing docker-data/xiaozhi/.config.yaml. Copy docker/xiaozhi/.config.yaml.example there and edit the public host before starting."
+          exit 1
+        fi
+        exec python app.py
+    ports:
+      - "${VOICE_WS_PORT:-8000}:8000"
+      - "${VOICE_HTTP_PORT:-8003}:8003"
+    environment:
+      TZ: ${TZ:-Asia/Kolkata}
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      - ./docker-data/xiaozhi:/opt/xiaozhi-esp32-server/data
+    networks: [assistant]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; s=socket.create_connection(('127.0.0.1',8000),5); s.close()"]
+      interval: 30s
+      timeout: 8s
+      retries: 5
+      start_period: 90s
+
+  dashboard:
+    image: ghcr.io/mr0007oo/esp-home-assistant-web:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "${DASHBOARD_PORT:-8002}:8002"
+    environment:
+      TZ: ${TZ:-Asia/Kolkata}
+      SPRING_DATASOURCE_DRUID_URL: jdbc:mysql://mysql:3306/xiaozhi_esp32_server?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Kolkata&nullCatalogMeansCurrent=true&connectTimeout=30000&socketTimeout=30000&autoReconnect=true&failOverReadOnly=false&maxReconnects=10
+      SPRING_DATASOURCE_DRUID_USERNAME: root
+      SPRING_DATASOURCE_DRUID_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: "6379"
+      SPRING_DATA_REDIS_PASSWORD: ""
+      KNIFE4J_PASSWORD: ${KNIFE4J_PASSWORD:-CHANGE_ME_BEFORE_EXPOSING_DASHBOARD}
+    networks: [assistant]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -T 5 -O /dev/null http://127.0.0.1:8002/ || exit 1"]
+      interval: 30s
+      timeout: 8s
+      retries: 5
+      start_period: 90s
+
+  # Optional one-shot build job; this does not flash a physical ESP32.
+  firmware-builder:
+    image: ghcr.io/mr0007oo/esp-home-assistant-firmware-builder:${IMAGE_TAG:-latest}
+    profiles: ["firmware-build"]
+    environment:
+      FIRMWARE_BOARD_DIR: ${FIRMWARE_BOARD_DIR:-}
+      FIRMWARE_BOARD_NAME: ${FIRMWARE_BOARD_NAME:-}
+      FIRMWARE_LANGUAGE: ${FIRMWARE_LANGUAGE:-}
+      FIRMWARE_WAKE_WORD: ${FIRMWARE_WAKE_WORD:-}
+      FIRMWARE_BUILD_OPTIONS: ${FIRMWARE_BUILD_OPTIONS:-{}}
+      FIRMWARE_OUTPUT_DIR: /output
+    volumes:
+      - ./firmware-output:/output
+    networks: [assistant]
+
+networks:
+  assistant:
+    driver: bridge
+
+volumes:
+  mysql_data:
+  redis_data:
